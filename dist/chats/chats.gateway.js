@@ -1,0 +1,74 @@
+"use strict";
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ChatsGateway = void 0;
+const websockets_1 = require("@nestjs/websockets");
+const chats_service_1 = require("./chats.service");
+const create_chat_dto_1 = require("./dto/create-chat.dto");
+const socket_io_1 = require("socket.io");
+const room_utils_1 = require("./utils/room.utils");
+let ChatsGateway = class ChatsGateway {
+    chatsService;
+    server;
+    constructor(chatsService) {
+        this.chatsService = chatsService;
+    }
+    async joinPrivateChat(payload, client) {
+        const roomId = (0, room_utils_1.generateRoomId)(payload.senderEmail, payload.receiverEmail);
+        client.join(roomId);
+        const history = await this.chatsService.findAll(roomId);
+        client.emit('chatHistory', history);
+    }
+    async create(createChatDto) {
+        const message = await this.chatsService.create(createChatDto);
+        this.server.to(message.roomId).emit('newMessage', message);
+        return message;
+    }
+    async findAll(payload) {
+        const roomId = (0, room_utils_1.generateRoomId)(payload.senderEmail, payload.receiverEmail);
+        return this.chatsService.findAll(roomId);
+    }
+};
+exports.ChatsGateway = ChatsGateway;
+__decorate([
+    (0, websockets_1.WebSocketServer)(),
+    __metadata("design:type", socket_io_1.Server)
+], ChatsGateway.prototype, "server", void 0);
+__decorate([
+    (0, websockets_1.SubscribeMessage)('joinPrivateChat'),
+    __param(0, (0, websockets_1.MessageBody)()),
+    __param(1, (0, websockets_1.ConnectedSocket)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, socket_io_1.Socket]),
+    __metadata("design:returntype", Promise)
+], ChatsGateway.prototype, "joinPrivateChat", null);
+__decorate([
+    (0, websockets_1.SubscribeMessage)('createChat'),
+    __param(0, (0, websockets_1.MessageBody)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [create_chat_dto_1.CreateChatDto]),
+    __metadata("design:returntype", Promise)
+], ChatsGateway.prototype, "create", null);
+__decorate([
+    (0, websockets_1.SubscribeMessage)('findAllChats'),
+    __param(0, (0, websockets_1.MessageBody)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], ChatsGateway.prototype, "findAll", null);
+exports.ChatsGateway = ChatsGateway = __decorate([
+    (0, websockets_1.WebSocketGateway)({ cors: { origin: '*' } }),
+    __metadata("design:paramtypes", [chats_service_1.ChatsService])
+], ChatsGateway);
+//# sourceMappingURL=chats.gateway.js.map
